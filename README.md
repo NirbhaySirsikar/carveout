@@ -119,17 +119,20 @@ flowchart LR
 ```
 
 ```python
-from regulog_carveout import CarveoutVerifier  # carveout: the rulebook
-from regulog_integrations.base import ComplianceGate  # regulog: the guard
+import carveout
 
-gate = ComplianceGate(
-    verifier=CarveoutVerifier("uk-financial-promotion"), client_profile={"is_retail": True}
-)
+pack = carveout.load_pack("uk-financial-promotion")  # a pack id, or a directory holding one
+decision = carveout.check(pack, {"communicator.is_authorised": False})  # all other facts unknown
+
+print(decision.verdict, decision.is_compliant())  # escalate False: unknown never passes
+print(decision.decision_id)  # sha256 of the decision record, the same on every re-run
 ```
 
-`gate.guard(send_promotion)` now runs the tool only when carveout says `compliant`; anything
-else comes back to the agent as `blocked` or `escalated`, with the statute text and the
-`decision_id`. Install with `uv sync --all-packages --all-extras` in a regulog checkout (carveout
+`regulog[carveout]` makes a carveout pack a regulog backend (`--rules-pack carveout:<pack-id>`
+on its CLI, `rules_pack` on its server): a guarded tool runs only when carveout says `compliant`
+(`released` in regulog), and anything else comes back to the agent as `blocked` or `escalated`,
+with the statute text and the `decision_id`. carveout itself ships no agent-framework adapters, on
+purpose. Install it with `uv sync --all-packages --all-extras` in a regulog checkout (carveout
 needs Python 3.10+). Both projects are experimental: carveout's packs have had no legal review,
 and regulog's sample rules are paraphrases.
 
