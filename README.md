@@ -118,7 +118,10 @@ flowchart LR
     class C ink
 ```
 
+carveout on its own, with only carveout installed:
+
 ```python
+# carveout on its own: this snippet needs carveout and nothing else
 import carveout
 
 pack = carveout.load_pack("uk-financial-promotion")  # a pack id, or a directory holding one
@@ -126,6 +129,18 @@ decision = carveout.check(pack, {"communicator.is_authorised": False})  # all ot
 
 print(decision.verdict, decision.is_compliant())  # escalate False: unknown never passes
 print(decision.decision_id)  # sha256 of the decision record, the same on every re-run
+```
+
+and the two of them together, from a regulog checkout:
+
+```python
+# in a regulog checkout: uv sync --all-packages --all-extras
+from regulog_carveout import CarveoutVerifier  # carveout: the rulebook
+from regulog_integrations.base import ComplianceGate  # regulog: the guard
+
+gate = ComplianceGate(
+    verifier=CarveoutVerifier("uk-financial-promotion"), client_profile={"is_retail": True}
+)
 ```
 
 `regulog[carveout]` makes a carveout pack a regulog backend (`--rules-pack carveout:<pack-id>`
