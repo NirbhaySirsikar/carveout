@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from carveout.cli import app
@@ -77,3 +79,26 @@ def test_eu_mica_promotion_example_produces_documented_violation() -> None:
     payload = json.loads(res_json.output)
     assert payload["verdict"] == "violation"
     assert len(payload["decision_id"]) == 64
+
+
+def _readme_python_snippet() -> str:
+    """The README's Python snippet: the one that shows carveout deciding."""
+    blocks = re.findall(r"```python\n(.*?)```", README.read_text(encoding="utf-8"), re.DOTALL)
+    assert len(blocks) == 1, f"expected one Python snippet in README.md, found {len(blocks)}"
+    return blocks[0]
+
+
+def test_readme_python_snippet_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The README snippet must run as written against the installed package, not just read well.
+
+    It is executed from an empty directory, so a pack id resolves the way it does for someone who
+    installed carveout (bundled packs, no checkout), and every line of it has to work.
+    """
+    snippet = _readme_python_snippet()
+    monkeypatch.chdir(tmp_path)
+    exec(compile(snippet, "README.md", "exec"), {})
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0] == "escalate False"
+    assert re.fullmatch(r"[0-9a-f]{64}", printed[1]), printed
