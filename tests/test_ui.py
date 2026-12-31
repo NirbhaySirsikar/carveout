@@ -114,12 +114,48 @@ def test_check_facts_text_yaml_and_same_decision_id(client):
     import yaml
 
     text = yaml.safe_dump(s.facts())
-    a = client.post("/api/check", json={"pack": s.pack, "facts_text": text, "require_approved": 0})
+    a = client.post(
+        "/api/check", json={"pack": s.pack, "facts_text": text, "require_approved": False}
+    )
     b = client.post(
         "/api/check",
         json={"pack": s.pack, "facts_text": json.dumps(s.facts()), "require_approved": False},
     )
     assert a.json()["record"]["decision_id"] == b.json()["record"]["decision_id"]
+
+
+@pytest.mark.parametrize("value", [None, 0, 1, "", "false", "true", [], {}, 1.0])
+def test_check_rejects_a_require_approved_that_is_not_a_boolean(client, value):
+    s = STEPS[0]
+    r = client.post(
+        "/api/check",
+        json={"pack": s.pack, "facts": s.facts(), "require_approved": value},
+    )
+    assert r.status_code == 400
+    assert "require_approved" in r.json()["error"]
+    no_paths(r)
+
+
+def test_check_without_require_approved_still_requires_approval(client):
+    s = STEPS[0]
+    default = client.post("/api/check", json={"pack": s.pack, "facts": s.facts()})
+    explicit = client.post(
+        "/api/check", json={"pack": s.pack, "facts": s.facts(), "require_approved": True}
+    )
+    assert default.status_code == 200 and explicit.status_code == 200
+    assert default.json()["record"]["decision_id"] == explicit.json()["record"]["decision_id"]
+
+
+def test_require_approved_of_reads_a_boolean_and_refuses_the_rest():
+    from carveout.ui.api import ApiError, require_approved_of
+
+    assert require_approved_of({}) is True
+    assert require_approved_of({"require_approved": True}) is True
+    assert require_approved_of({"require_approved": False}) is False
+    for value in (None, 0, 1, "", "false", "true"):
+        with pytest.raises(ApiError) as exc:
+            require_approved_of({"require_approved": value})
+        assert "require_approved" in str(exc.value)
 
 
 def test_check_duplicate_fact_paths(client):
