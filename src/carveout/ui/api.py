@@ -247,6 +247,19 @@ def parse_facts(body: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def require_approved_of(body: dict[str, Any]) -> bool:
+    """The `require_approved` flag, which has to be a real JSON boolean.
+
+    ``bool(...)`` would read ``null``, ``0`` and ``""`` as false, which switches the approval
+    requirement off and lets draft rules decide, and would read ``"false"`` as true. A missing key
+    still means true, as it does everywhere else.
+    """
+    value = body.get("require_approved", True)
+    if not isinstance(value, bool):
+        raise ApiError("require_approved must be true or false")
+    return value
+
+
 def _tri(t: Any) -> str:
     return str(t)
 
@@ -255,7 +268,7 @@ def run_check(body: dict[str, Any]) -> dict[str, Any]:
     pack_id = body.get("pack")
     p = get_pack(pack_id)
     facts = parse_facts(body)
-    require_approved = bool(body.get("require_approved", True))
+    require_approved = require_approved_of(body)
     d = check(p, facts, require_approved=require_approved)
     rec = d.to_record()
     # Per-rule strong-Kleene trace: the same evaluation the engine just ran, shown step by step.
