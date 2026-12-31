@@ -133,6 +133,8 @@ First public version.
 
 ### Fixed
 
+- The web UI API rejects a `require_approved` that is not `true` or `false` with a 400 error,
+  instead of reading `null`, `0` or `""` as false and letting draft rules decide (#106).
 - `carveout demo --step` without `--show-facts` is a usage error (exit 2) instead of being
   silently ignored (#120).
 - A facts file or `facts_text` with an impossible date such as `2026-02-30` is reported as invalid
